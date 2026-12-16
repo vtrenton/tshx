@@ -5,9 +5,11 @@ package main
 import (
 	"crypto/x509"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
+	osuser "os/user"
 	"path/filepath"
 	"strings"
 	"time"
@@ -159,12 +161,15 @@ func offerLogin(tshHome, profile string) {
 		return
 	}
 
-	args := []string{"login", "--proxy=" + profile}
+	user, ok := promptUser(defaultUser(tshHome, profile))
+	if !ok {
+		return
+	}
+
 	// tsh login's --user defaults to the local OS username, not the
-	// Teleport identity on file for this profile, so pin it explicitly.
-	// We only ever land here for an existing (expired) profile, so the
-	// username from its yaml is always the right one to re-authenticate as.
-	if user, err := profileUser(tshHome, profile); err == nil && user != "" {
+	// Teleport identity on file for this profile, so always pin it.
+	args := []string{"login", "--proxy=" + profile}
+	if user != "" {
 		args = append(args, "--user="+user)
 	}
 
@@ -175,4 +180,45 @@ func offerLogin(tshHome, profile string) {
 	if err := cmd.Run(); err != nil {
 		fmt.Fprintf(os.Stderr, "tshx: tsh login failed: %v\n", err)
 	}
+}
+
+// defaultUser is the username offered at the login prompt: the Teleport
+// identity on file for profile, or, failing that, the local OS username
+// (which is what tsh login itself would fall back to).
+func defaultUser(tshHome, profile string) string {
+	if u, err := profileUser(tshHome, profile); err == nil && u != "" {
+		return u
+	}
+	if u, err := osuser.Current(); err == nil {
+		return u.Username
+	}
+	return ""
+}
+
+// promptUser asks which username to log in as, pre-filled with def.
+// Enter keeps def; typing replaces it. ok is false if the user aborts
+// (^C / EOF), in which case the login should be skipped.
+func promptUser(def string) (user string, ok bool) {
+	prompt := promptui.Prompt{
+		Label:   "Username",
+		Default: def,
+		Validate: func(s string) error {
+			s = strings.TrimSpace(s)
+			if s == "" && def == "" {
+				return errors.New("username is required")
+			}
+			if strings.ContainsAny(s, " \t") {
+				return errors.New("username can't contain spaces")
+			}
+			return nil
+		},
+	}
+	result, err := prompt.Run()
+	if err != nil {
+		return "", false
+	}
+	if result = strings.TrimSpace(result); result == "" {
+		result = def
+	}
+	return result, true
 }
