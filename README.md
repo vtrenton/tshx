@@ -77,7 +77,8 @@ tshx -
 
 ### Environment variables
 
-- `TSH_HOME` — override the Teleport config directory (defaults to `~/.tsh`).
+- `TELEPORT_HOME` — the Teleport config directory, used in place of `~/.tsh`.
+  This is the same variable `tsh` reads, so both tools look in the same place.
 
 `tsh` gives `TELEPORT_PROXY` and `TELEPORT_CLUSTER` precedence over
 `current-profile`, so a switch made by `tshx` has no effect in a shell where

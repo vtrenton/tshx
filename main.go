@@ -24,7 +24,9 @@ const (
 var version = "dev"
 
 func tshHomeDir() (string, error) {
-	if dir := os.Getenv("TSH_HOME"); dir != "" {
+	// TELEPORT_HOME is the variable tsh itself reads; it replaces ~/.tsh
+	// outright (profiles live directly in it), so use the path as-is.
+	if dir := os.Getenv("TELEPORT_HOME"); dir != "" {
 		return dir, nil
 	}
 	home, err := os.UserHomeDir()
